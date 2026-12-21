@@ -115,7 +115,7 @@ STRICT TELEGRAM HTML RULES:
 - Keep total output under 3500 characters.
 Start with: <b>📣 Daily Client Outreach Pack</b>"""
 
-    models = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+    models = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
     payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
 
     last_error = None
