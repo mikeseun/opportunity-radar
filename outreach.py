@@ -120,7 +120,7 @@ Start with: <b>📣 Daily Client Outreach Pack</b>"""
 
     last_error = None
     for model in models:
-        url = f"[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){model}:generateContent?key={GEMINI_API_KEY}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
         for attempt in range(3):
             try:
                 req = urllib.request.Request(
