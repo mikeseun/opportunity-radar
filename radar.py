@@ -47,10 +47,9 @@ def fetch_rss(source_name, url):
                 or ""
             ).strip()
             link = entry.findtext("link")
-            if not link:
+           if not link:
                 link_el = entry.find("{http://www.w3.org/2005/Atom}link")
                 link = link_el.attrib.get("href", "") if link_el is not None else ""
-       link = link_el.attrib.get("href", "") if link_el is not None else ""
             if title and link:
                 clean_link = link.strip()
                 if "news.google.com/rss/articles/" in clean_link:
@@ -58,6 +57,7 @@ def fetch_rss(source_name, url):
                 items.append({"source": source_name, "title": title, "url": clean_link})
     except Exception as e:
         print(f"Error fetching {source_name}: {e}")
+    return items
     return items
 
 
