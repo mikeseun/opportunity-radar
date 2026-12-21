@@ -29,6 +29,11 @@ JOB_FEEDS = [
     ("Remotive - Design", "https://remotive.com/remote-jobs/feed/design"),
     ("Remotive - Marketing", "https://remotive.com/remote-jobs/feed/marketing"),
     ("HN Who Is Hiring", "https://hnrss.org/whoishiring/jobs"),
+    # --- LinkedIn Hiring Posts via Google News RSS (Last 2 Days) ---
+    ("LinkedIn - Web/WordPress/Funnel", "https://news.google.com/rss/search?q=site:linkedin.com/posts+%22hiring%22+%22remote%22+(%22wordpress%22+OR+%22funnel%22+OR+%22web+designer%22+OR+%22systeme.io%22)+(Nigeria+OR+US+OR+UK)+when:2d&hl=en-US&gl=US&ceid=US:en"),
+    ("LinkedIn - Landing & Sales Pages", "https://news.google.com/rss/search?q=site:linkedin.com/posts+%22hiring%22+%22remote%22+(%22landing+page%22+OR+%22sales+page%22+OR+%22sales+funnel%22)+(Nigeria+OR+US+OR+UK)+when:2d&hl=en-US&gl=US&ceid=US:en"),
+    ("LinkedIn - SEO & Marketing Auto", "https://news.google.com/rss/search?q=site:linkedin.com/posts+%22hiring%22+%22remote%22+(%22SEO%22+OR+%22GoHighLevel%22+OR+%22email+marketing%22+OR+%22automation%22)+(Nigeria+OR+US+OR+UK)+when:2d&hl=en-US&gl=US&ceid=US:en"),
+    ("LinkedIn - Graphics, Video & AI", "https://news.google.com/rss/search?q=site:linkedin.com/posts+%22hiring%22+%22remote%22+(%22graphic+design%22+OR+%22graphics+designer%22+OR+%22video+editor%22+OR+%22CapCut%22+OR+%22AI+content%22+OR+%22Canva%22)+(Nigeria+OR+US+OR+UK)+when:2d&hl=en-US&gl=US&ceid=US:en"),
 ]
 
 
