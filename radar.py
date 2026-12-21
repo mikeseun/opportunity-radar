@@ -97,7 +97,7 @@ Format cleanly for Telegram (under 3500 characters):
                 req = urllib.request.Request(
                     url, data=payload, headers={"Content-Type": "application/json"}, method="POST"
                 )
-                with urllib.request.urlopen(req, timeout=45) as resp:
+                with urllib.request.urlopen(req, timeout=90) as resp:
                     result = json.loads(resp.read().decode())
                 return result["candidates"][0]["content"]["parts"][0]["text"]
             except Exception as e:
@@ -138,7 +138,7 @@ def main():
         print("No new items found.")
         return
 
-    brief = ask_gemini(new_items[:60])
+    brief = ask_gemini(new_items[:25])
     send_telegram(brief)
     save_seen(seen)
 
