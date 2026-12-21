@@ -73,7 +73,7 @@ def fetch_hn_show():
 
 
 def ask_gemini(items):
-prompt = f"""You are a practical business scout finding real, immediate MONEY-MAKING opportunities for a solo freelancer (web/funnel design, marketing automation, AI content/video, digital products).
+    prompt = f"""You are a practical business scout finding real, immediate MONEY-MAKING opportunities for a solo freelancer (web/funnel design, marketing automation, AI content/video, digital products).
 
 Review these fresh listings and posts:
 {json.dumps(items, indent=2)}
@@ -91,6 +91,7 @@ Format using clean Telegram HTML (<b>bold</b> and <a href="URL">Link</a> — NO 
 • <b>Who pays & how much:</b> Realistic buyer + price range (e.g., $150–$500 or $20/mo).
 • <b>First step today:</b> One concrete action to test it in under 1 hour.
 • <b>Source:</b> <a href="URL">View post</a>"""
+
     models = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
     payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
 
@@ -111,7 +112,6 @@ Format using clean Telegram HTML (<b>bold</b> and <a href="URL">Link</a> — NO 
                 time.sleep(5 * (attempt + 1))
 
     raise last_error
-
 
 def send_telegram(text):
     url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
