@@ -1,0 +1,157 @@
+import json
+import os
+import time
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+
+GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
+TELEGRAM_BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
+TELEGRAM_CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
+
+SEEN_FILE = "seen_jobs.json"
+
+# Your skill profile used to score and tailor applications
+USER_PROFILE = """
+Skills & Experience:
+- Web Design & Sales Funnels: Systeme.io, WordPress (Elementor, Astra), Hostinger Website Builder, HTML/CSS
+- CRM & Email Automation: GoHighLevel, Mailchimp, Fillout, ManyChat, webhook/form integrations
+- Content & Media: Short-form video editing (CapCut), Canva Pro, graphic design, AI content & video workflows
+- AI Data Annotation & Evaluation: Outlier (generalist, S2S, evaluation), QA review, prompt/response evaluation
+- Portfolio: https://michaelpage.systeme.io/portfolio
+- Looking for: Remote freelance, contract, or part-time/full-time roles in web/funnel design, marketing automation, CRM setup, digital marketing, or AI evaluation/content review.
+"""
+
+JOB_FEEDS = [
+    ("We Work Remotely - Design", "https://weworkremotely.com/categories/remote-design-jobs.rss"),
+    ("We Work Remotely - Marketing", "https://weworkremotely.com/categories/remote-sales-and-marketing-jobs.rss"),
+    ("We Work Remotely - Other", "https://weworkremotely.com/categories/remote-other-jobs.rss"),
+    ("Remotive - Design", "https://remotive.com/remote-jobs/feed/design"),
+    ("Remotive - Marketing", "https://remotive.com/remote-jobs/feed/marketing"),
+    ("HN Who Is Hiring", "https://hnrss.org/whoishiring/jobs"),
+]
+
+
+def load_seen():
+    if os.path.exists(SEEN_FILE):
+        with open(SEEN_FILE, "r") as f:
+            return set(json.load(f))
+    return set()
+
+
+def save_seen(seen):
+    with open(SEEN_FILE, "w") as f:
+        json.dump(list(seen)[-500:], f)
+
+
+def fetch_rss(source_name, url):
+    items = []
+    try:
+        req = urllib.request.Request(
+            url, headers={"User-Agent": "JobTailorBot/1.0"}
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            xml_data = resp.read()
+        root = ET.fromstring(xml_data)
+        entries = root.findall(".//item") or root.findall(
+            ".//{http://www.w3.org/2005/Atom}entry"
+        )
+        for entry in entries[:6]:
+            title = (
+                entry.findtext("title")
+                or entry.findtext("{http://www.w3.org/2005/Atom}title")
+                or ""
+            ).strip()
+            link = entry.findtext("link")
+            if not link:
+                link_el = entry.find("{http://www.w3.org/2005/Atom}link")
+                link = link_el.attrib.get("href", "") if link_el is not None else ""
+            if title and link:
+                items.append(
+                    {"source": source_name, "title": title, "url": link.strip()}
+                )
+    except Exception as e:
+        print(f"Error fetching {source_name}: {e}")
+    return items
+
+
+def ask_gemini(jobs):
+    prompt = f"""You are a sharp remote-job scout and application writer.
+
+CANDIDATE PROFILE:
+{USER_PROFILE}
+
+FRESH REMOTE JOB POSTINGS:
+{json.dumps(jobs, indent=2)}
+
+TASK:
+1. Score the jobs against the candidate's profile and pick the TOP 3 strongest matches (skip heavy software engineering, senior devops, or unrelated roles).
+2. For each of the 3 picks, write:
+   - A 1-line fit score (e.g., 9/10) + why it fits.
+   - 2 quick resume bullet tweaks tailored to that exact role.
+   - A short, natural, ready-to-paste cover letter opener / application message (3–4 sentences) inside <code> tags. Include the portfolio link where relevant. No fake placeholders like [Your Name].
+
+Format using clean Telegram HTML (<b>bold</b>, <code>copyable text</code>, and <a href="URL">Apply here</a> — NO markdown asterisks, keep total length under 3600 characters):
+Start with: <b>🎯 Daily Job Match & Tailoring</b>"""
+
+    models = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
+    payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
+
+    last_error = None
+    for model in models:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
+        for attempt in range(3):
+            try:
+                req = urllib.request.Request(
+                    url,
+                    data=payload,
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=90) as resp:
+                    result = json.loads(resp.read().decode())
+                return result["candidates"][0]["content"]["parts"][0]["text"]
+            except Exception as e:
+                last_error = e
+                print(f"{model} attempt {attempt + 1} failed: {e}")
+                time.sleep(5 * (attempt + 1))
+
+    raise last_error
+
+
+def send_telegram(text):
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+    payload = urllib.parse.urlencode(
+        {
+            "chat_id": TELEGRAM_CHAT_ID,
+            "text": text[:4000],
+            "parse_mode": "HTML",
+            "disable_web_page_preview": "true",
+        }
+    ).encode()
+    req = urllib.request.Request(url, data=payload, method="POST")
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        print("Telegram status:", resp.status)
+
+
+def main():
+    seen = load_seen()
+    raw_jobs = []
+    for name, url in JOB_FEEDS:
+        raw_jobs.extend(fetch_rss(name, url))
+
+    new_jobs = [j for j in raw_jobs if j["url"] not in seen]
+    if not new_jobs:
+        print("No new jobs found.")
+        return
+
+    brief = ask_gemini(new_jobs[:25])
+    send_telegram(brief)
+
+    for j in new_jobs[:25]:
+        seen.add(j["url"])
+    save_seen(seen)
+
+
+if __name__ == "__main__":
+    main()
