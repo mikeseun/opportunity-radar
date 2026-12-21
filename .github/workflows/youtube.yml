@@ -24,7 +24,9 @@ jobs:
         run: python youtube_pack.py
       - name: Commit YouTube assets
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add assets/yt_batch yt_state.json
-          git diff --staged --quiet || (git commit -m "Add NovaRank YouTube batch" && git push)
+          if [ -d assets/yt_batch ] || [ -f yt_state.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add -A assets/yt_batch yt_state.json
+            git diff --staged --quiet || (git commit -m "Add NovaRank YouTube batch" && git push)
+          fi
