@@ -13,17 +13,13 @@ SEEN_FILE = "seen_urls.json"
 RSS_FEEDS = [
     ("Product Hunt", "https://www.producthunt.com/feed"),
     ("Indie Hackers", "https://www.indiehackers.com/feed.xml"),
+    ("Hacker News Ask", "https://hnrss.org/ask?points=50"),
     ("Hacker News Jobs/Freelance", "https://hnrss.org/whoishiring/jobs"),
     ("We Work Remotely", "https://weworkremotely.com/remote-jobs.rss"),
-    # --- Reddit Money-Making & Freelance Feeds ---
-    ("Reddit Entrepreneur", "https://www.reddit.com/r/Entrepreneur/hot/.rss"),
-    ("Reddit SideHustle", "https://www.reddit.com/r/sidehustle/new/.rss"),
-    ("Reddit PassiveIncome", "https://www.reddit.com/r/passive_income/new/.rss"),
-    ("Reddit ForHire", "https://www.reddit.com/r/forhire/new/.rss"),
-    ("Reddit SlaveLabour", "https://www.reddit.com/r/slavelabour/new/.rss"),
-    ("Reddit Freelance", "https://www.reddit.com/r/freelance/new/.rss"),
+    # --- Reddit via Google News RSS (bypasses Reddit 429 blocks) ---
+    ("Reddit Gigs & Hustles", "https://news.google.com/rss/search?q=site:reddit.com/r/sidehustle+OR+site:reddit.com/r/Entrepreneur+OR+site:reddit.com/r/passive_income+when:2d&hl=en-US&gl=US&ceid=US:en"),
+    ("Reddit Freelance & Hire", "https://news.google.com/rss/search?q=site:reddit.com/r/forhire+OR+site:reddit.com/r/slavelabour+OR+site:reddit.com/r/freelance+when:2d&hl=en-US&gl=US&ceid=US:en"),
 ]
-
 def load_seen():
     if os.path.exists(SEEN_FILE):
         with open(SEEN_FILE, "r") as f:
@@ -149,7 +145,7 @@ def main():
         print("No new items found.")
         return
 
-    brief = ask_gemini(new_items[:40])
+    brief = ask_gemini(new_items[:25])
     send_telegram(brief)
     save_seen(seen)
 
