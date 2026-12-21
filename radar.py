@@ -86,7 +86,7 @@ Review these fresh listings and posts:
 STRICT RULES:
 - DO NOT report software updates, coding libraries, developer tools, or tech news.
 - Explain everything in plain, simple English (no buzzwords like "observability", "harness", "inference", or "vanilla CSS").
-- Pick ONLY the top 3–5 concrete ways to actually make money from this list (paying client gigs, proven digital product niches, service gaps people will pay for, or simple businesses to copy).
+- Pick EXACTLY 5 concrete ways to actually make money from this list (paying client gigs, proven digital product niches, service gaps people will pay for, or simple businesses to copy).
 
 Format using clean Telegram HTML (<b>bold</b> and <a href="URL">Link</a> — NO markdown asterisks):
 1. Start with: <b>💰 Daily Money-Making Radar</b>
@@ -149,7 +149,7 @@ def main():
         print("No new items found.")
         return
 
-    brief = ask_gemini(new_items[:25])
+    brief = ask_gemini(new_items[:40])
     send_telegram(brief)
     save_seen(seen)
 
