@@ -134,9 +134,22 @@ def send_telegram(text):
             "disable_web_page_preview": "true",
         }
     ).encode()
-    req = urllib.request.Request(url, data=payload, method="POST")
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        print("Telegram status:", resp.status)
+    try:
+        req = urllib.request.Request(url, data=payload, method="POST")
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            print("Telegram status:", resp.status)
+    except urllib.error.HTTPError as e:
+        print("HTML send failed, retrying plain text:", e.code)
+        fallback = urllib.parse.urlencode(
+            {
+                "chat_id": TELEGRAM_CHAT_ID,
+                "text": text[:4000],
+                "disable_web_page_preview": "true",
+            }
+        ).encode()
+        req = urllib.request.Request(url, data=fallback, method="POST")
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            print("Telegram fallback status:", resp.status)
 
 
 def main():
