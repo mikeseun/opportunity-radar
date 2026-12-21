@@ -1,0 +1,37 @@
+name: Daily Job Tailoring
+
+on:
+  schedule:
+    - cron: '0 8 * * *' # Runs daily at 08:00 UTC (09:00 WAT)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run-jobs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run Job Tailoring
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python jobs.py
+
+      - name: Save seen jobs
+        run: |
+          if [ -f seen_jobs.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add seen_jobs.json
+            git diff --staged --quiet || (git commit -m "Update seen_jobs.json" && git push)
+          fi
