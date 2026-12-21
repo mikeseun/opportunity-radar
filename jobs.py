@@ -136,19 +136,29 @@ def send_telegram(text):
 
 def main():
     seen = load_seen()
-    raw_jobs = []
+    by_source = {}
     for name, url in JOB_FEEDS:
-        raw_jobs.extend(fetch_rss(name, url))
+        items = [j for j in fetch_rss(name, url) if j["url"] not in seen]
+        if items:
+            by_source[name] = items
 
-    new_jobs = [j for j in raw_jobs if j["url"] not in seen]
+    # Round-robin across sources so no single board crowds out the rest
+    new_jobs = []
+    max_len = max((len(v) for v in by_source.values()), default=0)
+    for i in range(max_len):
+        for name, items in by_source.items():
+            if i < len(items):
+                new_jobs.append(items[i])
+
     if not new_jobs:
         print("No new jobs found.")
         return
 
-    brief = ask_gemini(new_jobs[:25])
+    selected = new_jobs[:25]
+    brief = ask_gemini(selected)
     send_telegram(brief)
 
-    for j in new_jobs[:25]:
+    for j in selected:
         seen.add(j["url"])
     save_seen(seen)
 
