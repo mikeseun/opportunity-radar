@@ -124,32 +124,85 @@ Start with: <b>🎯 Daily Job Match & Tailoring</b>"""
     raise last_error
 
 
+import html
+import re
+
+
+def clean_telegram_html(text):
+    # Remove any ```html fences Gemini sometimes adds
+    text = re.sub(r"^```(?:html)?\s*|\s*```$", "", text.strip(), flags=re.I)
+
+    # Pull <a href="...">...</a> out of <code>...</code> blocks if Gemini nested them
+    def unnest_links(match):
+        inner = match.group(1)
+        links = re.findall(r'<a\s+href="[^"]+">.*?</a>', inner, flags=re.S)
+        stripped = re.sub(r'<a\s+href="[^"]+">.*?</a>', "", inner, flags=re.S).strip()
+        out = f"<code>{stripped}</code>"
+        if links:
+            out += "\n" + " ".join(links)
+        return out
+
+    text = re.sub(r"<code>(.*?)</code>", unnest_links, text, flags=re.S)
+
+    # Replace fragile Google News article redirects inside hrefs with clean search URLs
+    def fix_href(match):
+        url = html.unescape(match.group(1))
+        label = match.group(2)
+        if "[news.google.com/rss/articles/](https://news.google.com/rss/articles/)" in url:
+            q = urllib.parse.quote_plus(f"{label} site:linkedin.com")
+            url = f"[https://www.google.com/search?q=](https://www.google.com/search?q=){q}"
+        return f'<a href="{html.escape(url, quote=True)}">{label}</a>'
+
+    text = re.sub(r'<a\s+href="([^"]+)">(.*?)</a>', fix_href, text, flags=re.S)
+
+    # Balance <b> and <code> tags so Telegram HTML parsing never 400s
+    for tag in ("b", "code"):
+        opens = len(re.findall(rf"<{tag}>", text))
+        closes = len(re.findall(rf"</{tag}>", text))
+        if opens > closes:
+            text += f"</{tag}>" * (opens - closes)
+    return text
+
+
 def send_telegram(text):
-    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
-    payload = urllib.parse.urlencode(
-        {
-            "chat_id": TELEGRAM_CHAT_ID,
-            "text": text[:4000],
-            "parse_mode": "HTML",
-            "disable_web_page_preview": "true",
-        }
-    ).encode()
-    try:
-        req = urllib.request.Request(url, data=payload, method="POST")
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            print("Telegram status:", resp.status)
-    except urllib.error.HTTPError as e:
-        print("HTML send failed, retrying plain text:", e.code)
-        fallback = urllib.parse.urlencode(
+    url = f"[https://api.telegram.org/bot](https://api.telegram.org/bot){TELEGRAM_BOT_TOKEN}/sendMessage"
+    cleaned = clean_telegram_html(text)
+
+    # Split into chunks under Telegram's 4096-char limit
+    chunks = []
+    while len(cleaned) > 3800:
+        split_at = cleaned.rfind("\n\n", 0, 3800)
+        if split_at == -1:
+            split_at = 3800
+        chunks.append(cleaned[:split_at])
+        cleaned = cleaned[split_at:].lstrip()
+    chunks.append(cleaned)
+
+    for chunk in chunks:
+        payload = urllib.parse.urlencode(
             {
                 "chat_id": TELEGRAM_CHAT_ID,
-                "text": text[:4000],
+                "text": chunk,
+                "parse_mode": "HTML",
                 "disable_web_page_preview": "true",
             }
         ).encode()
-        req = urllib.request.Request(url, data=fallback, method="POST")
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            print("Telegram fallback status:", resp.status)
+        try:
+            req = urllib.request.Request(url, data=payload, method="POST")
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                print("Telegram status:", resp.status)
+        except urllib.error.HTTPError as e:
+            plain = re.sub(r"<[^>]+>", "", chunk)
+            fallback = urllib.parse.urlencode(
+                {
+                    "chat_id": TELEGRAM_CHAT_ID,
+                    "text": plain[:4000],
+                    "disable_web_page_preview": "true",
+                }
+            ).encode()
+            req = urllib.request.Request(url, data=fallback, method="POST")
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                print("Telegram fallback status:", resp.status, "err:", e.code)
 
 
 def main():
