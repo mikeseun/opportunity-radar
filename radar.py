@@ -13,11 +13,16 @@ SEEN_FILE = "seen_urls.json"
 RSS_FEEDS = [
     ("Product Hunt", "https://www.producthunt.com/feed"),
     ("Indie Hackers", "https://www.indiehackers.com/feed.xml"),
-    ("Hacker News Ask", "https://hnrss.org/ask?points=50"),
     ("Hacker News Jobs/Freelance", "https://hnrss.org/whoishiring/jobs"),
     ("We Work Remotely", "https://weworkremotely.com/remote-jobs.rss"),
+    # --- Reddit Money-Making & Freelance Feeds ---
+    ("Reddit Entrepreneur", "https://www.reddit.com/r/Entrepreneur/hot/.rss"),
+    ("Reddit SideHustle", "https://www.reddit.com/r/sidehustle/new/.rss"),
+    ("Reddit PassiveIncome", "https://www.reddit.com/r/passive_income/new/.rss"),
+    ("Reddit ForHire", "https://www.reddit.com/r/forhire/new/.rss"),
+    ("Reddit SlaveLabour", "https://www.reddit.com/r/slavelabour/new/.rss"),
+    ("Reddit Freelance", "https://www.reddit.com/r/freelance/new/.rss"),
 ]
-
 
 def load_seen():
     if os.path.exists(SEEN_FILE):
@@ -34,7 +39,7 @@ def save_seen(seen):
 def fetch_rss(source_name, url):
     items = []
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        req = urllib.request.Request(url, headers={"User-Agent": "OpportunityRadarBot/1.0"})
         with urllib.request.urlopen(req, timeout=20) as resp:
             root = ET.fromstring(resp.read())
         for entry in root.findall(".//item")[:15] + root.findall(
