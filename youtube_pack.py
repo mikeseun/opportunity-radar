@@ -79,7 +79,7 @@ Return ONLY valid JSON:
 }}
 Generate 24 beats."""
     res = gemini_request(
-        "gemini-2.5-flash", {"contents": [{"parts": [{"text": prompt}]}]}
+        "gemini-3.5-flash-lite", {"contents": [{"parts": [{"text": prompt}]}]}
     )
     if not res:
         return None
