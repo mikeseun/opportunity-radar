@@ -81,23 +81,27 @@ def fetch_hn_show():
 
 
 def ask_gemini(items):
-    prompt = f"""You are a practical business scout finding real, immediate MONEY-MAKING opportunities for a solo freelancer (web/funnel design, marketing automation, AI content/video, digital products).
+    prompt = f"""You are a practical business scout and outreach copywriter finding real, immediate MONEY-MAKING opportunities for a solo freelancer (web/funnel design, marketing automation, AI content/video, digital products).
 
 Review these fresh listings and posts:
 {json.dumps(items, indent=2)}
 
 STRICT RULES:
 - DO NOT report software updates, coding libraries, developer tools, or tech news.
-- Explain everything in plain, simple English (no buzzwords like "observability", "harness", "inference", or "vanilla CSS").
-- Pick EXACTLY 5 concrete ways to actually make money from this list (paying client gigs, proven digital product niches, service gaps people will pay for, or simple businesses to copy).
+- Explain everything in plain, simple English.
+- Pick the top 4 concrete ways to actually make money from this list (paying client gigs, freelance requests, proven digital product niches, or service gaps people will pay for).
+- For EVERY opportunity, write a short, natural, non-salesy message, email, or reply I can copy-paste and send immediately.
+- Match the message format to the source (e.g., short DM/comment reply for Reddit or Product Hunt, crisp email pitch for job/business listings).
 
-Format using clean Telegram HTML (<b>bold</b> and <a href="URL">Link</a> — NO markdown asterisks):
+Format using clean Telegram HTML (<b>bold</b>, <code>copyable text</code>, and <a href="URL">Link</a> — NO markdown asterisks, keep total length under 3600 characters):
 1. Start with: <b>💰 Daily Money-Making Radar</b>
 2. For each opportunity, use this exact format:
-<b>1. [Simple Name of the Money-Making Idea]</b>
+
+<b>1. [Simple Name of the Opportunity]</b>
 • <b>What it is:</b> 1 plain sentence explaining how it makes money.
-• <b>Who pays & how much:</b> Realistic buyer + price range (e.g., $150–$500 or $20/mo).
-• <b>First step today:</b> One concrete action to test it in under 1 hour.
+• <b>Who pays & how much:</b> Realistic buyer + price range.
+• <b>Ready-to-send reply/DM/email:</b>
+<code>[Write a crisp, natural 2–4 sentence message I can copy and send directly. No fake placeholders like [Your Name]—keep it clean and ready to paste.]</code>
 • <b>Source:</b> <a href="URL">View post</a>"""
 
     models = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
