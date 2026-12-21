@@ -11,9 +11,11 @@ GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
 SEEN_FILE = "seen_urls.json"
 
 RSS_FEEDS = [
-    ("Product Hunt AI", "https://www.producthunt.com/feed?category=artificial-intelligence"),
-    ("Product Hunt SaaS", "https://www.producthunt.com/feed?category=saas"),
-    ("Hacker News", "https://hnrss.org/newest?points=100"),
+    ("Product Hunt", "https://www.producthunt.com/feed"),
+    ("Indie Hackers", "https://www.indiehackers.com/feed.xml"),
+    ("Hacker News Ask", "https://hnrss.org/ask?points=50"),
+    ("Hacker News Jobs/Freelance", "https://hnrss.org/whoishiring/jobs"),
+    ("We Work Remotely", "https://weworkremotely.com/remote-jobs.rss"),
 ]
 
 
@@ -71,21 +73,24 @@ def fetch_hn_show():
 
 
 def ask_gemini(items):
-    prompt = f"""You are a sharp market-intelligence analyst writing a daily "Opportunity Radar" brief for a solo digital operator (web/funnel design, marketing automation, AI workflows, content).
+prompt = f"""You are a practical business scout finding real, immediate MONEY-MAKING opportunities for a solo freelancer (web/funnel design, marketing automation, AI content/video, digital products).
 
-Review these newly discovered launches and discussions:
+Review these fresh listings and posts:
 {json.dumps(items, indent=2)}
 
-Ignore generic hype, crypto/trading noise, and academic news. Pick ONLY the top 3–5 concrete monetization opportunities (services people will pay to set up, digital products, or emerging niches).
+STRICT RULES:
+- DO NOT report software updates, coding libraries, developer tools, or tech news.
+- Explain everything in plain, simple English (no buzzwords like "observability", "harness", "inference", or "vanilla CSS").
+- Pick ONLY the top 3–5 concrete ways to actually make money from this list (paying client gigs, proven digital product niches, service gaps people will pay for, or simple businesses to copy).
 
-Format cleanly for Telegram (under 3500 characters):
-1. Start with a bold title: **Daily Opportunity Radar**
-2. For each pick, include:
-   - What the opportunity is
-   - Why it matters / fastest way to test it for $100–$500
-   - The source link
-3. End with 1 short line on what noise to ignore today."""
-
+Format using clean Telegram HTML (<b>bold</b> and <a href="URL">Link</a> — NO markdown asterisks):
+1. Start with: <b>💰 Daily Money-Making Radar</b>
+2. For each opportunity, use this exact format:
+<b>1. [Simple Name of the Money-Making Idea]</b>
+• <b>What it is:</b> 1 plain sentence explaining how it makes money.
+• <b>Who pays & how much:</b> Realistic buyer + price range (e.g., $150–$500 or $20/mo).
+• <b>First step today:</b> One concrete action to test it in under 1 hour.
+• <b>Source:</b> <a href="URL">View post</a>"""
     models = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
     payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
 
