@@ -3,7 +3,7 @@ import json
 import xml.etree.ElementTree as ET
 import urllib.request
 import urllib.parse
-
+import time
 TELEGRAM_BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 TELEGRAM_CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
@@ -71,7 +71,7 @@ def fetch_hn_show():
 
 
 def ask_gemini(items):
-    prompt = f"""You are a sharp market-intelligence analyst writing a weekly "Opportunity Radar" brief for a solo digital operator (web/funnel design, marketing automation, AI workflows, content).
+    prompt = f"""You are a sharp market-intelligence analyst writing a daily "Opportunity Radar" brief for a solo digital operator (web/funnel design, marketing automation, AI workflows, content).
 
 Review these newly discovered launches and discussions:
 {json.dumps(items, indent=2)}
@@ -79,21 +79,33 @@ Review these newly discovered launches and discussions:
 Ignore generic hype, crypto/trading noise, and academic news. Pick ONLY the top 3–5 concrete monetization opportunities (services people will pay to set up, digital products, or emerging niches).
 
 Format cleanly for Telegram (under 3500 characters):
-1. Start with a bold title: **Weekly Opportunity Radar**
+1. Start with a bold title: **Daily Opportunity Radar**
 2. For each pick, include:
    - What the opportunity is
    - Why it matters / fastest way to test it for $100–$500
    - The source link
-3. End with 1 short line on what noise to ignore this week."""
+3. End with 1 short line on what noise to ignore today."""
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={GEMINI_API_KEY}"
+    models = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
     payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode()
-    req = urllib.request.Request(
-        url, data=payload, headers={"Content-Type": "application/json"}, method="POST"
-    )
-    with urllib.request.urlopen(req, timeout=45) as resp:
-        result = json.loads(resp.read().decode())
-    return result["candidates"][0]["content"]["parts"][0]["text"]
+
+    last_error = None
+    for model in models:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
+        for attempt in range(3):
+            try:
+                req = urllib.request.Request(
+                    url, data=payload, headers={"Content-Type": "application/json"}, method="POST"
+                )
+                with urllib.request.urlopen(req, timeout=45) as resp:
+                    result = json.loads(resp.read().decode())
+                return result["candidates"][0]["content"]["parts"][0]["text"]
+            except Exception as e:
+                last_error = e
+                print(f"{model} attempt {attempt + 1} failed: {e}")
+                time.sleep(5 * (attempt + 1))
+
+    raise last_error
 
 
 def send_telegram(text):
