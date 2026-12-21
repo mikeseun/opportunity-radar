@@ -35,19 +35,23 @@ def save_seen(seen):
 def fetch_rss(source_name, url):
     items = []
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "OpportunityRadarBot/1.0"})
+        req = urllib.request.Request(
+            url, headers={"User-Agent": "OpportunityRadarBot/1.0"}
+        )
         with urllib.request.urlopen(req, timeout=20) as resp:
-            root = ET.fromstring(resp.read())
-        for entry in root.findall(".//item")[:15] + root.findall(
+            xml_data = resp.read()
+        root = ET.fromstring(xml_data)
+        entries = root.findall(".//item") or root.findall(
             ".//{http://www.w3.org/2005/Atom}entry"
-        )[:15]:
+        )
+        for entry in entries[:15]:
             title = (
                 entry.findtext("title")
                 or entry.findtext("{http://www.w3.org/2005/Atom}title")
                 or ""
             ).strip()
             link = entry.findtext("link")
-           if not link:
+            if not link:
                 link_el = entry.find("{http://www.w3.org/2005/Atom}link")
                 link = link_el.attrib.get("href", "") if link_el is not None else ""
             if title and link:
@@ -57,7 +61,6 @@ def fetch_rss(source_name, url):
                 items.append({"source": source_name, "title": title, "url": clean_link})
     except Exception as e:
         print(f"Error fetching {source_name}: {e}")
-    return items
     return items
 
 
