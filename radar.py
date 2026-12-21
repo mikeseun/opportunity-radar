@@ -119,6 +119,7 @@ def send_telegram(text):
         {
             "chat_id": TELEGRAM_CHAT_ID,
             "text": text[:4000],
+            "parse_mode": "HTML",
             "disable_web_page_preview": "true",
         }
     ).encode()
