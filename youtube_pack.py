@@ -61,55 +61,89 @@ def gemini_request(model, payload):
 
 
 def build_episode_pack(headlines, used_topics):
-    prompt = f"""You are the producer for NovaRank (@NovaRankHQ) — Long-form ONLY (10-12 min), money, psychology & habits ranked.
-Visual style: Dark charcoal (#0f172a), crisp white stick figures with gold/cyan accents, 16:9, no embedded text.
-Headlines: {json.dumps(headlines)}
+    # Step 1: Plan the episode & SEO metadata
+    meta_prompt = f"""You are the producer for NovaRank (@NovaRankHQ) — Long-form ONLY (target 10 minutes), money, psychology & habits ranked.
+Live headlines: {json.dumps(headlines)}
 Avoid recent topics: {json.dumps(used_topics[-20:])}
-Return ONLY valid JSON:
+Return ONLY valid JSON (no markdown fences):
 {{
   "topic": "...",
-  "seo_title": "...",
+  "seo_title": "Keyword-first title under 65 chars",
   "alt_titles": ["...", "..."],
-  "thumbnail_text": "3 WORD HOOK",
-  "description": "...",
+  "thumbnail_text": "2-4 WORD HOOK",
+  "description": "Lines 1-2 with keyword, summary, chapters, and educational disclaimer",
   "tags": ["tag1", "tag2", "tag3", "tag4", "tag5", "tag6", "tag7", "tag8", "tag9", "tag10"],
-  "beats": [
-    {{"beat": 1, "chapter": "0:00 Hook", "narration": "2-3 sentences.", "image_prompt": "16:9 dark charcoal stick-figure scene..."}}
+  "outline": [
+    "Minute 0-2: Hook & Setup",
+    "Minute 2-4: #5 & #4",
+    "Minute 4-6: #3",
+    "Minute 6-8: #2",
+    "Minute 8-10: #1 & Action Plan"
   ]
-}}
-Generate 24 beats."""
-    res = gemini_request(
-        "gemini-3.5-flash-lite", {"contents": [{"parts": [{"text": prompt}]}]}
+}}"""
+    meta_res = gemini_request(
+        "gemini-3.5-flash-lite", {"contents": [{"parts": [{"text": meta_prompt}]}]}
     )
-    if not res:
+    if not meta_res:
         return None
-    raw = re.sub(
+    meta_raw = re.sub(
         r"^```(?:json)?\s*|\s*```$",
         "",
-        res["candidates"][0]["content"]["parts"][0]["text"].strip(),
+        meta_res["candidates"][0]["content"]["parts"][0]["text"].strip(),
         flags=re.I,
     )
-    return json.loads(raw)
+    pack = json.loads(meta_raw)
 
+    # Step 2: Generate 5-second visual beats in chunks (12 beats = 1 minute per chunk)
+    beats = []
+    beat_num = 1
+    total_chunks = 5  # 5 chunks x 12 beats = 60 beats (5 min); raise to 10 for full 10 min
+    for chunk_idx in range(total_chunks):
+        start_sec = chunk_idx * 60
+        end_sec = start_sec + 60
+        beat_prompt = f"""Topic: {pack.get('topic')}
+Title: {pack.get('seo_title')}
+Outline: {json.dumps(pack.get('outline', []))}
+Write EXACTLY 12 beats covering seconds {start_sec} to {end_sec} (1 beat every 5 seconds).
+Each beat MUST have:
+- "narration": 10 to 14 spoken words (takes ~5 seconds to read aloud)
+- "image_prompt": 16:9 dark charcoal (#0f172a) minimalist white stick figure with gold/cyan accents, NO text in image
 
-def generate_scene_image(prompt, out_path):
-    res = gemini_request(
-        "gemini-2.5-flash-image",
-        {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"responseModalities": ["IMAGE"]},
-        },
-    )
-    if not res:
-        return False
-    for part in res.get("candidates", [{}])[0].get("content", {}).get("parts", []):
-        inline = part.get("inlineData") or part.get("inline_data")
-        if inline and inline.get("data"):
-            os.makedirs(os.path.dirname(out_path), exist_ok=True)
-            with open(out_path, "wb") as f:
-                f.write(base64.b64decode(inline["data"]))
-            return True
-    return False
+Return ONLY a valid JSON array (no markdown fences):
+[
+  {{
+    "timestamp": "MM:SS",
+    "narration": "...",
+    "image_prompt": "16:9 dark charcoal background, ..."
+  }}
+]"""
+        b_res = gemini_request(
+            "gemini-3.5-flash-lite", {"contents": [{"parts": [{"text": beat_prompt}]}]}
+        )
+        if not b_res:
+            continue
+        b_raw = re.sub(
+            r"^```(?:json)?\s*|\s*```$",
+            "",
+            b_res["candidates"][0]["content"]["parts"][0]["text"].strip(),
+            flags=re.I,
+        )
+        try:
+            chunk_beats = json.loads(b_raw)
+        except Exception as e:
+            print(f"Chunk {chunk_idx + 1} JSON parse failed:", e)
+            continue
+
+        for i, b in enumerate(chunk_beats[:12]):
+            sec = start_sec + (i * 5)
+            b["beat"] = beat_num
+            b["timestamp"] = f"{sec // 60}:{sec % 60:02d}"
+            b["image_file"] = None
+            beats.append(b)
+            beat_num += 1
+
+    pack["beats"] = beats
+    return pack
 
 
 def send_telegram(text):
