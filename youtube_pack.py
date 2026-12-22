@@ -11,8 +11,10 @@ GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
 TELEGRAM_BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 TELEGRAM_CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 
-MAX_IMAGES_PER_RUN = 12  # Controls API quota and repo size
+MAX_IMAGES_PER_RUN = 12  # Set to 0 if you only want prompts for Google Flow
 STATE_FILE = "yt_state.json"
+MODEL_TEXT = "gemini-3.5-flash-lite"
+MODEL_IMAGE = "gemini-2.5-flash-image"
 
 RESEARCH_FEEDS = [
     "https://news.google.com/rss/search?q=(%22personal+finance%22+OR+%22money+habits%22+OR+%22inflation%22)+when:3d&hl=en-US&gl=US&ceid=US:en",
@@ -60,8 +62,11 @@ def gemini_request(model, payload):
     return None
 
 
+def strip_fences(text):
+    return re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip(), flags=re.I)
+
+
 def build_episode_pack(headlines, used_topics):
-    # Step 1: Plan the episode & SEO metadata
     meta_prompt = f"""You are the producer for NovaRank (@NovaRankHQ) — Long-form ONLY (target 10 minutes), money, psychology & habits ranked.
 Live headlines: {json.dumps(headlines)}
 Avoid recent topics: {json.dumps(used_topics[-20:])}
@@ -82,22 +87,19 @@ Return ONLY valid JSON (no markdown fences):
   ]
 }}"""
     meta_res = gemini_request(
-        "gemini-3.5-flash-lite", {"contents": [{"parts": [{"text": meta_prompt}]}]}
+        MODEL_TEXT, {"contents": [{"parts": [{"text": meta_prompt}]}]}
     )
     if not meta_res:
         return None
-    meta_raw = re.sub(
-        r"^```(?:json)?\s*|\s*```$",
-        "",
-        meta_res["candidates"][0]["content"]["parts"][0]["text"].strip(),
-        flags=re.I,
+    pack = json.loads(
+        strip_fences(meta_res["candidates"][0]["content"]["parts"][0]["text"])
     )
-    pack = json.loads(meta_raw)
 
-    # Step 2: Generate 5-second visual beats in chunks (12 beats = 1 minute per chunk)
+    # 12 beats per minute = 1 beat every 5 seconds
     beats = []
     beat_num = 1
-    total_chunks = 5  # 5 chunks x 12 beats = 60 beats (5 min); raise to 10 for full 10 min
+    total_chunks = 5  # 5 chunks = 5 min (60 beats); change to 10 for 10 min (120 beats)
+
     for chunk_idx in range(total_chunks):
         start_sec = chunk_idx * 60
         end_sec = start_sec + 60
@@ -106,32 +108,31 @@ Title: {pack.get('seo_title')}
 Outline: {json.dumps(pack.get('outline', []))}
 Write EXACTLY 12 beats covering seconds {start_sec} to {end_sec} (1 beat every 5 seconds).
 Each beat MUST have:
-- "narration": 10 to 14 spoken words (takes ~5 seconds to read aloud)
+- "narration": 10 to 14 spoken words (no unescaped double quotes inside)
 - "image_prompt": 16:9 dark charcoal (#0f172a) minimalist white stick figure with gold/cyan accents, NO text in image
 
 Return ONLY a valid JSON array (no markdown fences):
 [
-  {{
-    "timestamp": "MM:SS",
-    "narration": "...",
-    "image_prompt": "16:9 dark charcoal background, ..."
-  }}
+  {{"timestamp": "MM:SS", "narration": "...", "image_prompt": "16:9 dark charcoal background, ..."}}
 ]"""
-        b_res = gemini_request(
-            "gemini-3.5-flash-lite", {"contents": [{"parts": [{"text": beat_prompt}]}]}
-        )
-        if not b_res:
-            continue
-        b_raw = re.sub(
-            r"^```(?:json)?\s*|\s*```$",
-            "",
-            b_res["candidates"][0]["content"]["parts"][0]["text"].strip(),
-            flags=re.I,
-        )
-        try:
-            chunk_beats = json.loads(b_raw)
-        except Exception as e:
-            print(f"Chunk {chunk_idx + 1} JSON parse failed:", e)
+        chunk_beats = None
+        for retry in range(2):
+            b_res = gemini_request(
+                MODEL_TEXT, {"contents": [{"parts": [{"text": beat_prompt}]}]}
+            )
+            if not b_res:
+                continue
+            b_raw = strip_fences(
+                b_res["candidates"][0]["content"]["parts"][0]["text"]
+            )
+            try:
+                chunk_beats = json.loads(b_raw)
+                break
+            except Exception as e:
+                print(f"Chunk {chunk_idx + 1} try {retry + 1} JSON parse failed: {e}")
+                time.sleep(2)
+
+        if not chunk_beats:
             continue
 
         for i, b in enumerate(chunk_beats[:12]):
@@ -144,6 +145,26 @@ Return ONLY a valid JSON array (no markdown fences):
 
     pack["beats"] = beats
     return pack
+
+
+def generate_scene_image(prompt, out_path):
+    res = gemini_request(
+        MODEL_IMAGE,
+        {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"responseModalities": ["IMAGE"]},
+        },
+    )
+    if not res:
+        return False
+    for part in res.get("candidates", [{}])[0].get("content", {}).get("parts", []):
+        inline = part.get("inlineData") or part.get("inline_data")
+        if inline and inline.get("data"):
+            os.makedirs(os.path.dirname(out_path), exist_ok=True)
+            with open(out_path, "wb") as f:
+                f.write(base64.b64decode(inline["data"]))
+            return True
+    return False
 
 
 def send_telegram(text):
@@ -174,6 +195,7 @@ def main():
     if not pack:
         print("Failed to build pack.")
         return
+
     beats = pack.get("beats", [])
     generated = 0
     for b in beats:
@@ -188,19 +210,24 @@ def main():
             generated += 1
         else:
             b["image_file"] = None
+
     os.makedirs(ep_dir, exist_ok=True)
-    json.dump(pack, open(os.path.join(ep_dir, "manifest.json"), "w"), indent=2)
+    with open(os.path.join(ep_dir, "manifest.json"), "w", encoding="utf-8") as f:
+        json.dump(pack, f, indent=2)
+
     msg = (
         f"<b>🎬 NovaRank Long-Form #{ep_num}</b>\n"
         f"<b>Title:</b> {pack.get('seo_title', '')}\n"
         f"<b>Thumb:</b> <code>{pack.get('thumbnail_text', '')}</code>\n"
-        f"<b>Beats:</b> {len(beats)} | <b>Images saved:</b> {generated}\n"
+        f"<b>Beats (5s each):</b> {len(beats)} | <b>Images saved:</b> {generated}\n"
         f"<b>Folder:</b> <code>{ep_dir}</code>"
     )
     send_telegram(msg)
+
     state["episode"] = ep_num
     state["used_topics"].append(pack.get("topic", ""))
-    json.dump(state, open(STATE_FILE, "w"), indent=2)
+    with open(STATE_FILE, "w", encoding="utf-8") as f:
+        json.dump(state, f, indent=2)
 
 
 if __name__ == "__main__":
