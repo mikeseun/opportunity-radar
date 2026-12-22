@@ -165,7 +165,7 @@ def clean_telegram_html(text):
 
 
 def send_telegram(text):
-    url = f"[https://api.telegram.org/bot](https://api.telegram.org/bot){TELEGRAM_BOT_TOKEN}/sendMessage"
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
     cleaned = clean_telegram_html(text)
 
     # Split into chunks under Telegram's 4096-char limit
